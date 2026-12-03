@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Entornos virtuales
+venv/
+.venv/
+env/
+.env
+
+# Streamlit (config.toml SÍ se versiona: define el tema)
+.streamlit/secrets.toml
+
+# Resultados locales, datos y descargas
+resultados/
+*.zip
+configuraciones*.csv
+series.csv
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
