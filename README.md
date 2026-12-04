@@ -26,7 +26,7 @@ Pestañas:
 4. En *Advanced settings*, elija Python 3.11 o superior.
 5. *Deploy*.
 
-No hacen falta secretos. El repositorio no contiene datos: las curvas de MediaPulse y los CSV de inversión se suben desde la app y se usan solo en la sesión.
+No hacen falta secretos. El repositorio no contiene datos: los archivos series.csv y los CSV de inversión se suben desde la app y se usan solo en la sesión.
 
 ## Uso local
 
@@ -42,13 +42,11 @@ python generar_resultados.py --config configuraciones.csv  # sus configuraciones
 python -B validar.py                                       # pruebas del motor y de la app
 ```
 
-Para que `validar.py` compare contra el código de MediaPulse, defina la variable de entorno `MEDIAPULSE_DIR` con la ruta de ese proyecto e instale sus dependencias.
-
 ## Modos de adstock
 
 | Modo | Adstock | max_lag inicial |
 |---|---|---|
-| **MediaPulse** (predeterminado) | `A_t = Σ α^l · X_{t−l}` (sin normalizar) | 14 |
+| **Geométrico sin normalizar** (predeterminado) | `A_t = Σ α^l · X_{t−l}` (sin normalizar) | 14 |
 | Meridian | `A_t = Σ α^l · X_{t−l} / Σ α^l` | 8 |
 | Acumulativo ∞ (tipo Robyn) | `A_t = X_t + α · A_{t−1}`; sostenido `u/(1−α)` | no aplica |
 
@@ -60,7 +58,7 @@ El EC50 se puede interpretar de tres formas, y cada una guarda su propia lista:
 
 | Interpretación | EC50 en unidades de adstock |
 |---|---|
-| k × mediana del adstock (MediaPulse) | `k · mediana(A)` |
+| k × mediana del adstock | `k · mediana(A)` |
 | × mediana de la inversión no nula (escala Meridian) | `ec · mediana(X > 0)` |
 | Valor absoluto | el propio valor |
 
@@ -78,7 +76,7 @@ La app avisa cuando varias curvas coinciden exactamente.
 
 ## Lecturas
 
-- **Inversión diaria sostenida:** la curva de negocio de MediaPulse.
+- **Inversión diaria sostenida:** la curva de negocio.
 - **Respuesta vs adstock:** la Hill pura.
 - **Escalado del vuelo:** `β · Σ H(ω · A_t)` sobre el patrón de inversión.
 
@@ -86,15 +84,15 @@ La app avisa cuando varias curvas coinciden exactamente.
 
 Los patrones sintéticos (flights, constante, pulso, rampa, aleatorio) usan como calentamiento el mayor `max_lag` de la lista. Con un CSV propio, los días de calentamiento se indican en la app.
 
-## Curvas publicadas de MediaPulse
+## Curvas estimadas (series.csv)
 
-En la barra lateral se sube `outputs/dashboard/series.csv`, se eligen las curvas y se añaden con el `max_lag` con que se estimaron (14). Cada una conserva su inversión típica, β y valor por venta. El escalado del vuelo y las vistas en el tiempo usan el patrón elegido en la app, no el calendario real de cada serie.
+En la barra lateral se sube un `series.csv` (hay una plantilla descargable), se eligen las curvas y se añaden con el `max_lag` con que se estimaron (14). Cada una conserva su inversión típica, β y valor por venta. El escalado del vuelo y las vistas en el tiempo usan el patrón elegido en la app, no el calendario real de cada serie.
 
 ## Resultados locales (`resultados/`, no se suben al repositorio)
 
 | Carpeta | Contenido |
 |---|---|
-| `ejemplo_mediapulse` | 6 configuraciones en modo MediaPulse |
+| `ejemplo_geometrico` | 6 configuraciones en modo geométrico sin normalizar |
 | `ejemplo_meridian` | 4 configuraciones en modo Meridian (Digital frente a TV) |
 
 Son escenarios **paramétricos** (flights de 14 días encendidos y 7 apagados, 1.000 USD/día, 90 días), no estimaciones sobre datos reales. β = 100 ventas/día e ingreso por venta de 50 USD son valores ilustrativos.
@@ -104,7 +102,7 @@ Son escenarios **paramétricos** (flights de 14 días encendidos y 7 apagados, 1
 ```
 app.py                    interfaz
 saturacion/motor.py       adstock, Hill, lecturas y métricas
-saturacion/escenarios.py  configuraciones, patrones y lector de MediaPulse
+saturacion/escenarios.py  configuraciones, patrones y lector de series.csv
 saturacion/graficos.py    figuras Plotly
 saturacion/exportar.py    PNG/PDF/CSV/HTML/ZIP
 saturacion/estilo.py      tema y paleta

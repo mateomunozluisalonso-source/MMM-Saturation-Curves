@@ -39,7 +39,7 @@ def nota(texto: str):
 ss = st.session_state
 if "tablas" not in ss:
     ss.tablas, ss.actual, ss.rev, ss.ultima_base = {}, {}, 0, None
-    ss.modo, ss.base = "mediapulse", "mediana_adstock"
+    ss.modo, ss.base = "geometrico", "mediana_adstock"
     ss.lectura, ss.relativo = "vuelo", True
 
 
@@ -107,16 +107,16 @@ def cargar_config():
     ss.aviso_barra = ""
 
 
-def anadir_mediapulse(df: pd.DataFrame, max_lag: int):
+def anadir_series(df: pd.DataFrame, max_lag: int):
     base = "mediana_adstock"
     try:
-        poner_tabla(base, esc.unir(tabla_actual(base), esc.versiones_mediapulse(df, max_lag)))
+        poner_tabla(base, esc.unir(tabla_actual(base), esc.versiones_series(df, max_lag)))
     except ValueError as exc:
         ss.aviso_barra = str(exc)
         return
-    ss.modo, ss.base, ss.ultima_base = "mediapulse", base, base
+    ss.modo, ss.base, ss.ultima_base = "geometrico", base, base
     ss.lectura, ss.relativo = "sostenida", True
-    ss.mp_series = []
+    ss.series_sel = []
 
 
 # ---------------------------------------------------------------------------
@@ -217,30 +217,46 @@ with st.sidebar:
                 "| `tipico` | Inversión diaria típica, USD | Se deduce del patrón |\n"
                 f"| `color` | {', '.join(esc.COLORES_VALIDOS)} | Auto |\n"
                 "| `visible` | True o False | True |\n"
-                f"| `modo` | {', '.join(motor.MODOS)} | mediapulse |\n"
+                f"| `modo` | {', '.join(motor.MODOS)} | geometrico |\n"
                 f"| `base` | {', '.join(motor.BASES_EC50)} | mediana_adstock |")
         st.file_uploader("CSV de configuraciones", type=["csv"], key="cfg_up")
         st.button("Cargar CSV (reemplaza la lista)", on_click=cargar_config, width="stretch",
                   disabled=ss.get("cfg_up") is None)
 
-    with st.expander("Curvas publicadas de MediaPulse"):
-        subida = st.file_uploader("Suba outputs/dashboard/series.csv", type=["csv"], key="mp_up")
+    with st.expander("Curvas estimadas (series.csv)"):
+        st.download_button("Descargar plantilla de series (CSV)", esc.plantilla_series(), "series.csv", "text/csv",
+                           width="stretch", help="Tres curvas de ejemplo con valores ilustrativos.")
+        with st.popover("Formato de series.csv", width="stretch"):
+            st.markdown(
+                "Una fila por curva. Separador coma (`,`) y punto decimal.\n\n"
+                "| Columna | Contenido |\n"
+                "|---|---|\n"
+                "| `configuracion` | Nombre del grupo de resultados |\n"
+                "| `modelo` | Nombre del modelo |\n"
+                "| `serie` | Nombre de la curva (canal o medio) |\n"
+                "| `alpha` | Adstock |\n"
+                "| `k` | EC50 como múltiplo de la mediana del adstock |\n"
+                "| `s` | Pendiente Hill |\n"
+                "| `beta` | Ventas/día máximas; solo se muestran filas con valor mayor que 0 |\n"
+                "| `inversion_tipica_dia` | Inversión diaria típica, USD; las filas vacías se omiten |\n"
+                "| `revenue_por_venta` | Ingreso por venta (opcional) |")
+        subida = st.file_uploader("Suba su archivo series.csv", type=["csv"], key="series_up")
         if subida is None:
             st.caption("El archivo se usa solo en esta sesión.")
         else:
             try:
-                publicadas = esc.leer_mediapulse(io.BytesIO(subida.getvalue()))
+                publicadas = esc.leer_series(io.BytesIO(subida.getvalue()))
                 conf = st.selectbox("Configuración", sorted(publicadas["configuracion"].astype(str).unique()))
                 del_conf = publicadas[publicadas["configuracion"].astype(str) == conf]
                 modelo = st.selectbox("Modelo", sorted(del_conf["modelo"].astype(str).unique()))
                 sel = del_conf[del_conf["modelo"].astype(str) == modelo].reset_index(drop=True)
-                elegidas_mp = st.multiselect("Curvas a añadir", list(range(len(sel))),
+                elegidas_series = st.multiselect("Curvas a añadir", list(range(len(sel))),
                                              format_func=lambda i: str(sel["serie"].iloc[i]) if i < len(sel) else "",
-                                             key="mp_series")
-                lag_mp = st.number_input("max_lag con que se estimaron", min_value=0, max_value=motor.LAG_MAX, value=14)
-                st.button("Añadir seleccionadas", on_click=anadir_mediapulse,
-                          args=(sel.iloc[[i for i in elegidas_mp if i < len(sel)]], int(lag_mp)),
-                          width="stretch", disabled=not elegidas_mp)
+                                             key="series_sel")
+                lag_series = st.number_input("max_lag con que se estimaron", min_value=0, max_value=motor.LAG_MAX, value=14)
+                st.button("Añadir seleccionadas", on_click=anadir_series,
+                          args=(sel.iloc[[i for i in elegidas_series if i < len(sel)]], int(lag_series)),
+                          width="stretch", disabled=not elegidas_series)
             except Exception as exc:  # archivo del usuario
                 st.error(f"No se pudo leer el archivo: {exc}")
 
@@ -249,8 +265,8 @@ with st.sidebar:
 # ---------------------------------------------------------------------------
 st.markdown(
     '<div class="hero"><div class="sobre">Marketing Mix Modeling</div><h1>Laboratorio de curvas de saturación</h1>'
-    "<p>Compare las configuraciones que usted defina: adstock (α, max_lag), EC50 y pendiente Hill (s), con la lógica "
-    "de MediaPulse, Meridian o adstock acumulativo.</p></div>", unsafe_allow_html=True)
+    "<p>Compare las configuraciones que usted defina: adstock (α, max_lag), EC50 y pendiente Hill (s), con adstock "
+    "geométrico sin normalizar, normalizado (Meridian) o acumulativo.</p></div>", unsafe_allow_html=True)
 
 if ss.ultima_base != base:
     poner_tabla(base, tabla_actual(base))
@@ -315,7 +331,7 @@ if not versiones:
             '<div class="vacio"><h3>Aún no hay configuraciones</h3>'
             "<p>Defina α, EC50, s y max_lag en <b>«Añadir configuración»</b> (barra lateral). Cada envío añade "
             "exactamente una curva; aquí solo se dibuja lo que usted especifique.</p>"
-            "<p>También puede cargar un CSV guardado antes o elegir curvas publicadas de MediaPulse.</p></div>",
+            "<p>También puede cargar un CSV guardado antes o cargar curvas estimadas desde un series.csv.</p></div>",
             unsafe_allow_html=True)
     st.stop()
 

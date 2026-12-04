@@ -238,10 +238,6 @@ def snippet(resueltas, ctx) -> str:
         lineas.append(f"    dict(nombre={v.nombre!r}, alpha={v.alpha:g}, ec={v.ec:g}, s={v.s:g}, max_lag={v.max_lag}, "
                       f"beta={v.beta:.6g}, ec50_adstock={r.ec50:.6g}),")
     lineas.append("]")
-    if ctx.modo == "mediapulse" and ctx.base == "mediana_adstock":
-        lineas += ["", "# Filas para curvas_manuales.xlsx de MediaPulse (alpha | EC50 = k | s).",
-                   "# Allí max_lag es global: se define en la pestaña Modelo de config.xlsx."]
-        lineas += [f"# {r.v.alpha:g}\t{r.v.ec:g}\t{r.v.s:g}\t(max_lag {r.v.max_lag})" for r in resueltas]
     return "\n".join(lineas)
 
 

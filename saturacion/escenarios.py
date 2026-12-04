@@ -1,4 +1,4 @@
-"""Configuraciones definidas por el usuario, patrones de inversión y lectura de curvas publicadas de MediaPulse."""
+"""Configuraciones definidas por el usuario, patrones de inversión y lectura de curvas desde series.csv."""
 from __future__ import annotations
 
 import io
@@ -158,7 +158,8 @@ def importar_config(origen) -> tuple[pd.DataFrame, str, str]:
         raise ValueError(f"El máximo es {MAX_VERSIONES} configuraciones.")
     if "visible" in df:
         df["visible"] = [str(v).strip().lower() not in ("false", "0", "falso", "no") for v in df["visible"]]
-    modo = str(df["modo"].iloc[0]) if "modo" in df else "mediapulse"
+    modo = str(df["modo"].iloc[0]) if "modo" in df else "geometrico"
+    modo = {"mediapulse": "geometrico"}.get(modo, modo)    # nombre usado en archivos guardados antes
     base = str(df["base"].iloc[0]) if "base" in df else "mediana_adstock"
     if modo not in motor.MODOS or base not in motor.BASES_EC50:
         raise ValueError("El CSV indica un modo o una interpretación de EC50 desconocidos.")
@@ -180,7 +181,7 @@ PATRONES = {
 
 def patron(tipo: str, nivel: float = 1000.0, dias: int = 90, calentamiento: int = 14, on: int = 14, off: int = 7,
            pulso: int = 3, cv: float = 0.45, semilla: int = 42, datos: np.ndarray | None = None):
-    """Devuelve (x, mask, u0). Los días de calentamiento solo inicializan el adstock (como en MediaPulse).
+    """Devuelve (x, mask, u0). Los días de calentamiento solo inicializan el adstock.
 
     Los días previos se definen hacia atrás desde el día 1, así que alargar el calentamiento no cambia
     ningún día ya existente: añadir una versión con más rezagos no altera las demás.
@@ -233,18 +234,28 @@ def contexto(modo: str, base: str, tipo: str, versiones, calentamiento_csv: int 
 
 
 # ---------------------------------------------------------------------------
-# Curvas publicadas de MediaPulse (series.csv que sube el usuario)
+# Curvas estimadas (series.csv que sube el usuario)
 # ---------------------------------------------------------------------------
-def leer_mediapulse(origen) -> pd.DataFrame:
-    """Lee outputs/dashboard/series.csv y devuelve las curvas con efecto medible."""
+def leer_series(origen) -> pd.DataFrame:
+    """Lee un series.csv y devuelve las curvas con efecto medible."""
     df = leer_csv(origen)
     faltan = {"configuracion", "modelo", "serie", "alpha", "k", "s", "beta", "inversion_tipica_dia"} - set(df.columns)
     if faltan:
-        raise ValueError(f"El archivo no es un series.csv de MediaPulse (faltan: {', '.join(sorted(faltan))}).")
+        raise ValueError(f"Al series.csv le faltan las columnas: {', '.join(sorted(faltan))}.")
     return df.loc[df["inversion_tipica_dia"].notna() & (df["beta"] > 0)].reset_index(drop=True)
 
 
-def versiones_mediapulse(df: pd.DataFrame, max_lag: int = 14) -> pd.DataFrame:
+def plantilla_series() -> bytes:
+    """series.csv de ejemplo, con las columnas que lee leer_series."""
+    columnas = ["configuracion", "modelo", "serie", "alpha", "k", "s", "beta", "inversion_tipica_dia",
+                "revenue_por_venta"]
+    filas = [["Ejemplo", "Modelo A", "Búsqueda", 0.3, 1.0, 1.0, 120.0, 1000.0, 50.0],
+             ["Ejemplo", "Modelo A", "Redes sociales", 0.5, 1.2, 1.5, 90.0, 800.0, 50.0],
+             ["Ejemplo", "Modelo A", "Televisión", 0.8, 1.0, 2.0, 200.0, 3000.0, 50.0]]
+    return pd.DataFrame(filas, columns=columnas).to_csv(index=False).encode("utf-8-sig")
+
+
+def versiones_series(df: pd.DataFrame, max_lag: int = 14) -> pd.DataFrame:
     valor = df.get("revenue_por_venta", pd.Series(0.0, index=df.index)).fillna(0.0)
     return _ordenar(pd.DataFrame({
         "visible": True,

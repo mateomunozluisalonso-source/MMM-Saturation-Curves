@@ -1,12 +1,12 @@
-"""Motor numérico: adstock (MediaPulse, Meridian, acumulativo), Hill, lecturas de curva y métricas.
+"""Motor numérico: adstock (geométrico, Meridian, acumulativo), Hill, lecturas de curva y métricas.
 
-Modo MediaPulse:
+Modo geométrico sin normalizar:
     A_t = sum_{l=0..max_lag} alpha^l * X_{t-l}     adstock geométrico diario SIN normalizar
     H_t = A_t^s / (A_t^s + EC50^s),  EC50 = k * mediana(A_t)
     G(alpha) = sum_{l=0..max_lag} alpha^l,  típico = mediana(A) / G(alpha)
     ventas/día(u) = beta * Hill(u / típico; k, s)   u = inversión diaria sostenida
 
-max_lag es un parámetro de cada versión. validar.py comprueba que los cálculos coinciden con MediaPulse.
+max_lag es un parámetro de cada versión.
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ import numpy as np
 # Modos de adstock y bases del EC50
 # ---------------------------------------------------------------------------
 MODOS = {
-    "mediapulse": {"nombre": "MediaPulse · geométrico sin normalizar", "corto": "MediaPulse",
+    "geometrico": {"nombre": "Geométrico sin normalizar", "corto": "Sin normalizar",
                    "normalizado": False, "lag": 14, "base": "mediana_adstock",
                    "formula": r"A_t=\sum_{l=0}^{L}\alpha^{l}X_{t-l}"},
     "meridian": {"nombre": "Meridian · geométrico normalizado", "corto": "Meridian",
@@ -30,7 +30,7 @@ MODOS = {
 }
 
 BASES_EC50 = {
-    "mediana_adstock": {"nombre": "k × mediana del adstock (MediaPulse)", "simbolo": "k"},
+    "mediana_adstock": {"nombre": "k × mediana del adstock", "simbolo": "k"},
     "escala_inversion": {"nombre": "× mediana de la inversión no nula (escala Meridian)", "simbolo": "ec"},
     "absoluto": {"nombre": "Valor absoluto en unidades de adstock", "simbolo": "EC50"},
 }
@@ -103,7 +103,7 @@ def inflexion(ec50: float, s: float) -> float:
 
 
 def zona(sat: float) -> str:
-    """Mismos umbrales que Analisis_medios.html de MediaPulse."""
+    """Zona de la curva según el nivel de saturación."""
     if sat >= 0.8:
         return "■ Cerca del techo"
     if sat >= 0.6:
@@ -122,7 +122,7 @@ class Version:
     s: float
     beta: float = 100.0          # ventas/día máximas atribuibles
     valor: float = 0.0           # ingreso por venta (0 = sin valor)
-    tipico: float = float("nan") # inversión diaria típica propia (curvas publicadas de MediaPulse)
+    tipico: float = float("nan") # inversión diaria típica propia (curvas cargadas desde series.csv)
     color: str = "Auto"
     max_lag: int | None = None   # None: el del modo (en el acumulativo no hay truncado)
 
@@ -186,7 +186,7 @@ def resolver(v: Version, ctx: Contexto) -> Resuelta:
             if mediana <= 0:
                 positivos = a[a > 0]
                 mediana = float(np.median(positivos)) if positivos.size else G * ctx.u0
-                aviso = ("La mediana del adstock es 0 (MediaPulse no modelaría esta serie): "
+                aviso = ("La mediana del adstock es 0: "
                          "se usa la mediana de los días con adstock > 0.")
             ref = mediana / G
             ec50 = v.ec * mediana
