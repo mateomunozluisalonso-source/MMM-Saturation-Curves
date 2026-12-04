@@ -17,6 +17,23 @@ COLORES_VALIDOS = ("Auto", "Azul", "Naranja", "Aguamarina", "Ámbar", "Magenta",
 
 
 # ---------------------------------------------------------------------------
+# Lectura de CSV
+# ---------------------------------------------------------------------------
+def leer_csv(origen) -> pd.DataFrame:
+    """Lee un CSV con separador coma y punto decimal; rechaza los separados por punto y coma."""
+    if hasattr(origen, "read"):
+        crudo = origen.read()
+    else:
+        with open(origen, "rb") as f:
+            crudo = f.read()
+    texto = crudo.decode("utf-8-sig")
+    cabecera = texto.splitlines()[0] if texto.strip() else ""
+    if cabecera.count(";") > cabecera.count(","):
+        raise ValueError("El CSV usa punto y coma; guárdelo con separador coma y punto decimal.")
+    return pd.read_csv(io.StringIO(texto), sep=",", decimal=".")
+
+
+# ---------------------------------------------------------------------------
 # Tabla de configuraciones
 # ---------------------------------------------------------------------------
 def _ordenar(df: pd.DataFrame) -> pd.DataFrame:
@@ -115,7 +132,7 @@ def exportar_config(df: pd.DataFrame, modo: str, base: str) -> bytes:
 
 
 def plantilla_config(modo: str, base: str) -> bytes:
-    """CSV de ejemplo para cargar varias configuraciones (punto y coma y coma decimal, para Excel en español)."""
+    """CSV de ejemplo para cargar varias configuraciones (separador coma y punto decimal)."""
     lag = motor.MODOS[modo]["lag"]
     if base != "absoluto":
         ec = 1.0
@@ -125,16 +142,12 @@ def plantilla_config(modo: str, base: str) -> bytes:
               fila(0.7, ec, 2.0, lag, "Carryover medio, curva en S", color="Naranja"),
               fila(0.9, 1.5 * ec, 1.0, lag, "Carryover largo", color="Violeta"))
     df["modo"], df["base"] = modo, base
-    return df.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig")
+    return df.to_csv(index=False).encode("utf-8-sig")
 
 
 def importar_config(origen) -> tuple[pd.DataFrame, str, str]:
     """Lee un CSV de configuraciones (el descargado desde la app o uno propio con alpha, ec y s)."""
-    crudo = origen.read() if hasattr(origen, "read") else open(origen, "rb").read()
-    texto = crudo.decode("utf-8-sig")
-    cabecera = texto.splitlines()[0] if texto.strip() else ""
-    punto_y_coma = cabecera.count(";") > cabecera.count(",")
-    df = pd.read_csv(io.StringIO(texto), sep=";" if punto_y_coma else ",", decimal="," if punto_y_coma else ".")
+    df = leer_csv(origen)
     df.columns = [str(c).strip().lower() for c in df.columns]
     faltan = {"alpha", "ec", "s"} - set(df.columns)
     if faltan:
@@ -224,7 +237,7 @@ def contexto(modo: str, base: str, tipo: str, versiones, calentamiento_csv: int 
 # ---------------------------------------------------------------------------
 def leer_mediapulse(origen) -> pd.DataFrame:
     """Lee outputs/dashboard/series.csv y devuelve las curvas con efecto medible."""
-    df = pd.read_csv(origen, encoding="utf-8-sig")
+    df = leer_csv(origen)
     faltan = {"configuracion", "modelo", "serie", "alpha", "k", "s", "beta", "inversion_tipica_dia"} - set(df.columns)
     if faltan:
         raise ValueError(f"El archivo no es un series.csv de MediaPulse (faltan: {', '.join(sorted(faltan))}).")
