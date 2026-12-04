@@ -181,7 +181,7 @@ with st.sidebar:
                                        help="Solo inicializan el adstock; no se evalúan.")
             if archivo is not None:
                 try:
-                    datos = pd.read_csv(archivo, sep=None, engine="python", encoding="utf-8-sig")
+                    datos = esc.leer_csv(io.BytesIO(archivo.getvalue()))
                     numericas = list(datos.select_dtypes("number").columns)
                     if not numericas:
                         st.error("No hay columnas numéricas (use punto decimal).")
@@ -203,8 +203,8 @@ with st.sidebar:
             st.markdown(
                 "- Cargar un CSV **reemplaza** la lista.\n"
                 f"- Un solo `modo` y `base` por archivo; máximo {esc.MAX_VERSIONES} filas.\n"
-                "- Separador coma con punto decimal, o punto y coma con coma decimal.\n"
-                "- Desde Excel, guarde como **CSV UTF-8**.\n\n"
+                "- Separador coma (`,`) y punto decimal; no se admite punto y coma.\n"
+                "- Desde Excel, guarde como **CSV UTF-8** y compruebe que el separador sea la coma.\n\n"
                 "| Columna | Contenido | Si falta o está vacía |\n"
                 "|---|---|---|\n"
                 f"| `alpha` **(obligatoria)** | 0 a {motor.ALPHA_MAX} | La fila no se dibuja |\n"
