@@ -125,7 +125,7 @@ def plantilla_config(modo: str, base: str) -> bytes:
               fila(0.7, ec, 2.0, lag, "Carryover medio, curva en S", color="Naranja"),
               fila(0.9, 1.5 * ec, 1.0, lag, "Carryover largo", color="Violeta"))
     df["modo"], df["base"] = modo, base
-    return df.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig")
+    return df.to_csv(index=False, sep=",", decimal=",").encode("utf-8-sig")
 
 
 def importar_config(origen) -> tuple[pd.DataFrame, str, str]:
